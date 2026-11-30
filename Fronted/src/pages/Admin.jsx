@@ -1,57 +1,43 @@
-
-import { useState, useRef } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { productosApi, mensajeApi } from '../services/productos'
+import { useState } from 'react'
 import { useStore } from '../hooks/useStore.js'
 import { formatearPrecio } from '../data/productos.js'
 import { imagenes } from '../data/imagenes.js'
 import Imagen from '../components/Imagen.jsx'
-import {
-  cerrarSesion,
-  estaAutenticado
-} from '../services/authService.js'
 import './Admin.css'
 
 const productoVacio = {
   id: '',
   nombre: '',
   categoria: '',
+  imagen: '',
   precio: '',
   stock: '',
-  stockCritico: 5,
   descripcion: '',
 }
 
 export default function Admin() {
-  const navigate = useNavigate()
-  const formularioRef = useRef(null)
-
-  const {
-    productos,
-    guardarProductoAPI,
-    eliminarProductoAPI
-  } = useStore()
-
+  const { productos, actualizar } = useStore()
   const [formulario, setFormulario] = useState(productoVacio)
   const [mensaje, setMensaje] = useState('')
-  const [procesando, setProcesando] = useState(false)
+  const [mostrarErrores, setMostrarErrores] = useState(false)
 
-  const autorizado =
-    estaAutenticado() &&
-    localStorage.getItem('rol') === 'ADMIN'
-
-  function cambiarCampo(campo, valor) {
-    setFormulario(anterior => ({
-      ...anterior,
-      [campo]: valor
-    }))
-  }
-
+  
   async function guardarProducto(evento) {
     evento.preventDefault()
+    setMostrarErrores(true)
+    setMensaje('')
+
+    if (!evento.currentTarget.reportValidity()) {
+      setMensaje('Revisa los campos del formulario.')
+      return
+    }
+
+    const codigo = formulario.id.trim().toUpperCase()
 
     const codigoDuplicado = productos.some(
-      producto =>
-        producto.id === formulario.id.trim() &&
+      (producto) =>
+        producto.id === codigo &&
         producto.id !== formulario.idOriginal
     )
 
@@ -60,324 +46,273 @@ export default function Admin() {
       return
     }
 
-    setProcesando(true)
-    setMensaje('')
+    const { idOriginal, ...campos } = formulario
+
+    const nuevoProducto = {
+      ...campos,
+      id: codigo,
+      nombre: formulario.nombre.trim(),
+      categoria: formulario.categoria.trim().toUpperCase(),
+      descripcion: formulario.descripcion.trim(),
+      precio: Number(formulario.precio),
+      stock: Number(formulario.stock),
+      stockCritico: Number(formulario.stockCritico ?? 5),
+      imagen: formulario.imagen?.trim() || null
+    }
 
     try {
-      const nuevoProducto = {
-        id: formulario.id.trim(),
-        nombre: formulario.nombre.trim(),
-        categoria: formulario.categoria.trim(),
-        precio: Number(formulario.precio),
-        stock: Number(formulario.stock),
-        stockCritico: Number(formulario.stockCritico),
-        descripcion: formulario.descripcion.trim()
+      if (idOriginal) {
+        await productosApi.editar(nuevoProducto)
+      } else {
+        await productosApi.crear(nuevoProducto)
       }
 
-      await guardarProductoAPI(
-        nuevoProducto,
-        formulario.idOriginal
-      )
-
-      setMensaje(
-        formulario.idOriginal
-          ? 'Producto actualizado correctamente en MongoDB.'
-          : 'Producto guardado correctamente en MongoDB.'
-      )
-
+      await actualizar()
       setFormulario(productoVacio)
-
+      setMostrarErrores(false)
+      setMensaje('Producto guardado correctamente.')
     } catch (error) {
-      setMensaje('Error al guardar el producto: ' + error.message)
-    } finally {
-      setProcesando(false)
+      console.error('Error al guardar producto:', error)
+      setMensaje(mensajeApi(error))
     }
   }
+
 
   function editarProducto(producto) {
-    setFormulario({
-      id: producto.id,
-      nombre: producto.nombre ?? '',
-      categoria: producto.categoria ?? '',
-      precio: producto.precio ?? '',
-      stock: producto.stock ?? 0,
-      stockCritico: producto.stockCritico ?? 5,
-      descripcion: producto.descripcion ?? '',
-      idOriginal: producto.id
-    })
+  setFormulario({
+    ...producto,
+    categoria: String(producto.categoria || '').toUpperCase(),
+    imagen: producto.imagen || '',
+    idOriginal: producto.id,
+  })
 
-    setMensaje('Editando producto: ' + producto.nombre)
+  setMensaje('Editando: ' + producto.nombre)
+  setMostrarErrores(false)
 
-    formularioRef.current?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start'
-    })
-  }
-
-  function cancelarEdicion() {
-    setFormulario(productoVacio)
-    setMensaje('')
-  }
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth',
+  })
+}
 
   async function eliminarProducto(id) {
-    const confirmar = window.confirm(
-      '¿Eliminar este producto de MongoDB?'
-    )
-
+    const confirmar = window.confirm('¿Eliminar este producto del catálogo?')
     if (!confirmar) return
 
-    setProcesando(true)
-    setMensaje('')
-
     try {
-      await eliminarProductoAPI(id)
-
-      if (formulario.idOriginal === id) {
-        setFormulario(productoVacio)
-      }
-
-      setMensaje('Producto eliminado correctamente de MongoDB.')
-
-      formularioRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start'
-      })
-
+      await productosApi.eliminar(id)
+      await actualizar()
+      setMensaje('Producto eliminado.')
     } catch (error) {
-      setMensaje('Error al eliminar: ' + error.message)
-    } finally {
-      setProcesando(false)
+      setMensaje(mensajeApi(error))
     }
-  }
-
-  function salir() {
-    cerrarSesion()
-    sessionStorage.removeItem('vsm-admin-demo')
-    navigate('/login', { replace: true })
-  }
-
-  if (!autorizado) {
-    return <Navigate to="/login" replace />
   }
 
   return (
     <div className="v-pagina admin-pagina">
-
       <header className="admin-cabecera">
         <div>
           <h1>Administrar productos</h1>
-          <p>Catálogo conectado con MongoDB Atlas.</p>
-          <p>Sesión: {localStorage.getItem('email')}</p>
+          <p>Catálogo e inventario de la tienda.</p>
         </div>
 
-        <button
-          type="button"
-          className="v-boton v-boton-secundario"
-          onClick={salir}
-        >
-          Cerrar sesión
-        </button>
       </header>
 
-      <form
-        ref={formularioRef}
-        className="admin-form"
-        onSubmit={guardarProducto}
-      >
-        <h2>
-          {formulario.idOriginal
-            ? 'Editar producto'
-            : 'Agregar producto'}
-        </h2>
-
+      <form className="admin-form" noValidate onSubmit={guardarProducto}>
+        <h2>{formulario.idOriginal ? 'Editar producto' : 'Agregar producto'}</h2>
+        {/* Cada campo obligatorio muestra su error justo debajo del control. */}
         <div className="admin-campos">
-
           <label>
             Código
+            {/* El código se exige al crear un producto. */}
             <input
               required
-              disabled={Boolean(formulario.idOriginal)}
+              maxLength={32}
+disabled={Boolean(formulario.idOriginal)}
               value={formulario.id}
-              onChange={e =>
-                cambiarCampo('id', e.target.value.toUpperCase())
+              onChange={(evento) =>
+                setFormulario({
+                  ...formulario,
+                  id: evento.target.value.toUpperCase(),
+                })
               }
             />
+            {mostrarErrores && !formulario.id && (
+              <small className="form-error">Este campo es obligatorio.</small>
+            )}
           </label>
-
           <label>
             Nombre
+            {/* El nombre es obligatorio y tiene un máximo de 100 caracteres. */}
             <input
               required
               maxLength="100"
               value={formulario.nombre}
-              onChange={e =>
-                cambiarCampo('nombre', e.target.value)
+              onChange={(evento) =>
+                setFormulario({ ...formulario, nombre: evento.target.value })
               }
             />
+            {mostrarErrores && !formulario.nombre && (
+              <small className="form-error">Este campo es obligatorio.</small>
+            )}
           </label>
-
           <label>
             Categoría
+            {/* La categoría se convierte a mayúsculas al escribirla. */}
             <input
               required
               value={formulario.categoria}
-              onChange={e =>
-                cambiarCampo('categoria', e.target.value)
+              onChange={(evento) =>
+                setFormulario({
+                  ...formulario,
+                  categoria: evento.target.value.toUpperCase(),
+                })
               }
             />
+            <small className="form-ayuda">
+              La categoría se guardará en mayúsculas.
+            </small>
+            {mostrarErrores && !formulario.categoria && (
+              <small className="form-error">Este campo es obligatorio.</small>
+            )}
           </label>
-
           <label>
             Precio (CLP)
+            {/* El precio debe ser un número entero mayor que cero. */}
             <input
               required
               type="number"
-              min="1"
               step="1"
+              min="1"
               value={formulario.precio}
-              onChange={e =>
-                cambiarCampo('precio', e.target.value)
+              onChange={(evento) =>
+                setFormulario({ ...formulario, precio: evento.target.value })
               }
             />
+            {mostrarErrores && (!formulario.precio || Number(formulario.precio) < 1 || !Number.isInteger(Number(formulario.precio))) && (
+              <small className="form-error">Escribe un precio mayor que 0.</small>
+            )}
           </label>
-
           <label>
             Stock
+            {/* El stock debe ser un número entero desde cero. */}
             <input
               required
               type="number"
-              min="0"
               step="1"
+              min="0"
               value={formulario.stock}
-              onChange={e =>
-                cambiarCampo('stock', e.target.value)
+              onChange={(evento) =>
+                setFormulario({ ...formulario, stock: evento.target.value })
               }
             />
+            {mostrarErrores && (formulario.stock === '' || Number(formulario.stock) < 0 || !Number.isInteger(Number(formulario.stock))) && (
+              <small className="form-error">Escribe un stock válido.</small>
+            )}
           </label>
-
-          <label>
-            Stock mínimo
-            <input
-              required
-              type="number"
-              min="0"
-              step="1"
-              value={formulario.stockCritico}
-              onChange={e =>
-                cambiarCampo('stockCritico', e.target.value)
-              }
-            />
-          </label>
-
           <label className="admin-descripcion">
             Descripción
+            {/* La descripción es obligatoria y permite hasta 300 caracteres. */}
             <textarea
               required
               maxLength="300"
               value={formulario.descripcion}
-              onChange={e =>
-                cambiarCampo('descripcion', e.target.value)
+              onChange={(evento) =>
+                setFormulario({
+                  ...formulario,
+                  descripcion: evento.target.value,
+                })
               }
             />
+            {mostrarErrores && !formulario.descripcion && (
+              <small className="form-error">Este campo es obligatorio.</small>
+            )}
           </label>
-
+          <div className="admin-imagen-campo">
+            <label htmlFor="imagen-producto">Dirección de la imagen (opcional)</label>
+            {/* La dirección puede ser una ruta local o un enlace a una imagen. */}
+            <input
+              id="imagen-producto"
+              type="text"
+              maxLength="500"
+              placeholder="/imagenes/producto.png"
+              value={formulario.imagen}
+              onChange={(evento) =>
+                setFormulario({ ...formulario, imagen: evento.target.value })
+              }
+            />
+            <small className="form-ayuda">
+              Escribe una ruta como /imagenes/producto.png o un enlace https://.
+            </small>
+            {formulario.imagen && (
+              <div className="admin-imagen-previa">
+                <img src={formulario.imagen} alt="Vista previa del producto" />
+                <button
+                  className="v-boton v-boton-secundario"
+                  type="button"
+                  onClick={() =>
+                    setFormulario((actual) => ({ ...actual, imagen: '' }))
+                  }
+                >
+                  Quitar imagen
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-
         {mensaje && <p role="status">{mensaje}</p>}
-
-        <button
-          className="v-boton"
-          type="submit"
-          disabled={procesando}
-        >
-          {procesando
-            ? 'Procesando...'
-            : formulario.idOriginal
-              ? 'Guardar cambios'
-              : 'Guardar producto'}
+        <button className="v-boton" type="submit">
+          Guardar producto
         </button>
-
         {formulario.idOriginal && (
           <button
             className="v-boton v-boton-secundario ms-2"
             type="button"
-            disabled={procesando}
-            onClick={cancelarEdicion}
+            onClick={() => setFormulario(productoVacio)}
           >
             Cancelar
           </button>
         )}
-
       </form>
 
       <h2>Catálogo ({productos.length})</h2>
-
       <div className="admin-lista">
-
-        {productos.map(producto => (
-          <article
-            className="admin-producto"
-            key={producto.id}
-          >
+        {productos.map((producto) => (
+          <article className="admin-producto" key={producto.id}>
             <div className="admin-producto-info">
-
               <Imagen
-                src={
-                  producto.imagen ||
-                  imagenes.productos[producto.id]
-                }
+                src={producto.imagen || imagenes.productos[producto.id]}
                 alt={producto.nombre}
                 className="admin-producto-imagen"
               />
-
               <div>
                 <strong>{producto.nombre}</strong>
-
                 <p>
                   {producto.id} · {producto.categoria} ·{' '}
-                  {formatearPrecio(producto.precio)} ·{' '}
-                  Stock {producto.stock}
+                  {formatearPrecio(producto.precio)} · Stock {producto.stock}
                 </p>
-
-                {producto.stock <= producto.stockCritico && (
-                  <p style={{ color: 'red' }}>
-                    Requiere reposición
-                  </p>
-                )}
               </div>
-
             </div>
-
             <div className="admin-acciones">
-
               <button
-                type="button"
                 className="v-boton v-boton-secundario"
-                disabled={procesando}
                 onClick={() => editarProducto(producto)}
               >
                 Editar
               </button>
-
               <button
-                type="button"
                 className="v-boton v-boton-secundario"
-                disabled={procesando}
                 onClick={() => eliminarProducto(producto.id)}
               >
                 Eliminar
               </button>
-
             </div>
           </article>
         ))}
-
       </div>
-
       <p className="form-ayuda">
-        Panel de administración con autenticación JWT.
+        
       </p>
-
     </div>
   )
 }

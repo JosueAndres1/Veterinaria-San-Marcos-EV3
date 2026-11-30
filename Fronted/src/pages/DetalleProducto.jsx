@@ -63,7 +63,7 @@ export default function DetalleProducto() {
             <Link to="/productos" className="producto-boton producto-boton-secundario">
               Volver a productos
             </Link>
-            <button type="button" className="producto-boton producto-boton-primario" onClick={() => agregar(productoActual)}>
+            <button type="button" className="producto-boton producto-boton-primario" disabled={producto.stock < 1} onClick={() => agregar(productoActual)}>
               Añadir al carrito
             </button>
           </div>

@@ -1,3 +1,5 @@
+import { productosApi, mensajeApi } from '../services/productos'
+import { useAuth } from '../hooks/useAuth'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../hooks/useStore.js'
@@ -9,7 +11,10 @@ import './Carrito.css'
 
 export default function Carrito() {
   const navigate = useNavigate()
-  const { carrito, cambiarCantidad, quitar, vaciar, subtotal } = useStore()
+  const { carrito, cambiarCantidad, quitar, vaciar, subtotal, actualizar } = useStore()
+  const { usuario } = useAuth()
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
   const [entrega, setEntrega] = useState('retiro')
   const [cliente, setCliente] = useState({
     nombre: '',
@@ -24,7 +29,7 @@ export default function Carrito() {
     setCliente({ ...cliente, [name]: value })
   }
 
-  function confirmarPedido(evento) {
+  async function confirmarPedido(evento) {
     evento.preventDefault()
     setIntentoPedido(true)
     // Revisa nombre, correo y dirección sin disparar avisos del navegador.
@@ -35,14 +40,35 @@ export default function Carrito() {
     const correoAceptado = correoValido(cliente.correo)
     if (!camposValidos || !correoAceptado) return
 
-    const totalPedido = subtotal + costoDespacho
+    if (enviando) return
+    setEnviando(true)
+    setError('')
+    const productos = carrito.map(({ id, cantidad, precio }) => ({ id, cantidad, precio }))
+    const clave = 'vsm-compra:' + usuario.username
+    const firma = JSON.stringify({ productos, entrega })
+    let operacion = JSON.parse(sessionStorage.getItem(clave))
+    if (operacion?.firma !== firma) {
+      operacion = { firma, id: crypto.randomUUID() }
+      sessionStorage.setItem(clave, JSON.stringify(operacion))
+    }
+    let recibo
+    try {
+      recibo = await productosApi.comprar({ operacion: operacion.id, entrega, productos })
+    } catch (err) {
+      setError(mensajeApi(err))
+      await actualizar()
+      setEnviando(false)
+      return
+    }
+    sessionStorage.removeItem(clave)
+    await actualizar()
     vaciar()
     navigate('/compra/exitosa', {
       state: {
         nombre: cliente.nombre,
         correo: cliente.correo,
         entrega,
-        total: totalPedido,
+        total: recibo.total, comprobante: recibo.id,
       },
     })
   }
@@ -188,19 +214,14 @@ export default function Carrito() {
             <span>Total</span>
             <strong>{formatearPrecio(subtotal + costoDespacho)}</strong>
           </div>
-          <button className="v-boton" type="submit">
-            Confirmar pedido de demostración
+          {error && <p role="alert">{error}</p>}
+          <button className="v-boton" type="submit" disabled={enviando}>
+            Confirmar compra
           </button>
-          <button
-            className="v-boton v-boton-secundario"
-            type="button"
-            onClick={() => navigate('/compra/fallida')}
-          >
-            Mostrar resultado fallido
-          </button>
-          <p className="form-ayuda">El pago y la compra son simulados.</p>
+          <p className="form-ayuda">Compra académica con descuento de inventario.</p>
         </form>
       </div>
     </div>
   )
 }
+

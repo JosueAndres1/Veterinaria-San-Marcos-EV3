@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import api from '../services/api'
 import { Link } from 'react-router-dom'
 import Campo from '../components/Campo.jsx'
 import useFormulario from '../hooks/useFormulario.js'
@@ -18,7 +20,17 @@ const iniciales = {
 }
 
 export default function Registro() {
-  const { valores, validado, enviar, campo } = useFormulario(iniciales)
+  const { valores, enviar, campo } = useFormulario(iniciales)
+  const [mensaje, setMensaje] = useState('')
+  async function registrar(evento) {
+    if (!enviar(evento)) return
+    try {
+      await api.post('/api/auth/register', { username: valores.correo, password: valores.contrasena })
+      setMensaje('Cuenta creada. Inicia sesión con tu correo.')
+    } catch (error) {
+      setMensaje(error.response?.status === 409 ? 'El correo ya está registrado.' : 'No se pudo crear la cuenta.')
+    }
+  }
   const comunas = regionesYComunas[valores.region] || []
 
   return (
@@ -31,14 +43,13 @@ export default function Registro() {
         <p className="form-ayuda">
           Crea tu cuenta para agendar horas y comprar en nuestra tienda online.
         </p>
-        {validado && (
+        {mensaje && (
           <p className="form-aviso" role="status">
-            Formulario revisado en modo demostración. No se creó una cuenta ni
-            se guardaron datos.
+            {mensaje}
           </p>
         )}
 
-        <form noValidate onSubmit={enviar}>
+        <form noValidate onSubmit={registrar}>
           {/* RUN: se pide y se limita a entre 7 y 9 caracteres. */}
           <Campo
             {...campo('run')}
@@ -74,7 +85,7 @@ export default function Registro() {
             {...campo('correo')}
             etiqueta="Correo electrónico"
             tipo="email"
-            maxLength={100}
+            maxLength={50}
             required
             autoComplete="email"
             ayuda="Solo se aceptan correos @duoc.cl, @profesor.duoc.cl o @gmail.com."
@@ -86,11 +97,11 @@ export default function Registro() {
               {...campo('contrasena')}
               etiqueta="Contraseña"
               tipo="password"
-              minLength={4}
+              minLength={8}
               maxLength={10}
               required
               autoComplete="new-password"
-              ayuda="Entre 4 y 10 caracteres."
+              ayuda="Entre 8 y 10 caracteres."
             />
           </div>
 

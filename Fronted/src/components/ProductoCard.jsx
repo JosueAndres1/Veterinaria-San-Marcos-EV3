@@ -37,7 +37,7 @@ export default function ProductoCard({ producto }) {
           <button
             type="button"
             className="producto-boton producto-boton-primario"
-            onClick={() => agregar(productoMostrado)}
+            disabled={producto.stock < 1} onClick={() => agregar(productoMostrado)}
           >
             Añadir al carrito
           </button>

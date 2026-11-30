@@ -44,6 +44,7 @@ export default function useFormulario(iniciales) {
     if (formularioValido && correosValidos) {
       setValidado(true)
     }
+    return formularioValido && correosValidos
   }
 
   function campo(nombre) {

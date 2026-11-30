@@ -1,3 +1,4 @@
+import { useAuth } from '../hooks/useAuth'
 import Container from 'react-bootstrap/Container'
 import Nav from 'react-bootstrap/Nav'
 import Navbar from 'react-bootstrap/Navbar'
@@ -7,6 +8,7 @@ import { useStore } from '../hooks/useStore.js'
 
 export default function Menu() {
   const { cantidad } = useStore()
+  const { usuario, logout, esAdmin } = useAuth()
   return (
     <Navbar expand="xl" collapseOnSelect className="menu border-bottom" bg="white">
       <Container>
@@ -25,12 +27,13 @@ export default function Menu() {
             <Nav.Link as={NavLink} to="/contacto" eventKey="contacto">Contacto</Nav.Link>
           </Nav>
           <Nav as="nav" aria-label="Cuenta y carrito" className="menu-cuenta gap-xl-1">
-            <Nav.Link as={NavLink} to="/login" eventKey="login">Iniciar sesión</Nav.Link>
+            {usuario ? <button className="btn btn-link" onClick={logout}>Salir ({usuario.username})</button> : <Nav.Link as={NavLink} to="/login" eventKey="login">Iniciar sesión</Nav.Link>}
             <Nav.Link as={NavLink} to="/registro" eventKey="registro">Registrar usuario</Nav.Link>
             <Nav.Link as={NavLink} to="/carrito" eventKey="carrito">
               <span aria-hidden="true">🛒</span> Carrito ({cantidad})
             </Nav.Link>
-            <Nav.Link as={NavLink} to="/admin" eventKey="admin">Admin</Nav.Link>
+                        {usuario && <Nav.Link as={NavLink} to="/mis-compras" eventKey="compras">Mis compras</Nav.Link>}
+            {esAdmin && <Nav.Link as={NavLink} to="/admin" eventKey="admin">Admin</Nav.Link>}
           </Nav>
         </Navbar.Collapse>
       </Container>
