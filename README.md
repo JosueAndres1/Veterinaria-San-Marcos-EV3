@@ -1,132 +1,41 @@
-# Veterinaria San Marcos - Evaluación 3
+# Veterinaria San Marcos — EV3
+Rama: `ev3-version-probada` | DSY1104 | 30/11/2026
 
-## Descripción del proyecto
+## Ejecutar en el instituto (Windows)
+Descargar el ZIP de la rama correcta y extraerlo completo. Abrir la carpeta extraída en VS Code. Requisitos: JDK 21, Node.js 24 LTS, npm, PowerShell e Internet para descargar dependencias. Verificar `java -version`, `node -v`, `npm.cmd -v`. No se requieren MySQL ni MongoDB.
 
-Veterinaria San Marcos es una aplicación web Fullstack orientada
-a la gestión y comercialización de productos y servicios veterinarios.
-
-El sistema permite consultar productos, visualizar sus detalles,
-utilizar un carrito de compras y administrar el inventario mediante
-una conexión con una base de datos no relacional MongoDB Atlas.
-
-## Integrantes
-
-- Josué Vera
-- Pablo Díaz
-
-## Tecnologías utilizadas
-
-### Frontend
-- React
-- JavaScript
-- HTML5
-- CSS3
-- Vite
-
-### Backend
-- Java 21
-- Spring Boot
-- Maven
-- API REST
-- Spring Data MongoDB
-
-### Base de datos
-- MongoDB Atlas
-- Base de datos: petmarket_ev3
-- Colección: productos
-
-## Funcionalidades implementadas
-
-- Catálogo de productos.
-- Búsqueda y filtrado por categorías.
-- Visualización de detalles de productos.
-- Carrito de compras.
-- Registro e inicio de sesión.
-- Panel de administración demostrativo.
-- Creación de productos.
-- Consulta de productos.
-- Actualización de productos.
-- Eliminación de productos.
-- Alerta de reposición por stock mínimo.
-- Persistencia de productos en MongoDB Atlas.
-
-## Arquitectura del sistema
-
-React → API REST → Spring Boot → MongoDB Atlas
-
-El frontend realiza solicitudes HTTP al backend, que procesa
-las operaciones y se comunica con la base de datos.
-
-## Endpoints de la API REST
-
-| Método | Endpoint | Funcionalidad |
-|--------|----------|---------------|
-| GET | /api/productos | Listar productos |
-| GET | /api/productos/{id} | Buscar producto |
-| POST | /api/productos | Crear producto |
-| PUT | /api/productos/{id} | Actualizar producto |
-| DELETE | /api/productos/{id} | Eliminar producto |
-
-## Estructura del proyecto
-
-- Backend/: aplicación Spring Boot.
-- Fronted/: aplicación React.
-- .gitignore: exclusión de archivos innecesarios y configuraciones locales.
-
-## Instrucciones de ejecución
-
-### 1. Clonar el repositorio
-
-```bash
-git clone https://github.com/JosueAndres1/Veterinaria-San-Marcos-EV3.git
-cd Veterinaria-San-Marcos-EV3
-```
-
-### 2. Ejecutar el backend
-
-Desde PowerShell:
-
+### Terminal 1 — Backend
+Desde la raíz del proyecto:
 ```powershell
 cd Backend
-$env:MONGODB_URI = "URI_DE_CONEXION"
+$env:DB_USERNAME = 'sa'
+$env:DB_PASSWORD = [guid]::NewGuid().ToString('N')
+$env:JWT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+$env:ADMIN_PASSWORD = Read-Host 'Clave de administrador de demostracion'
+$env:CLIENTE_PASSWORD = Read-Host 'Clave de cliente de demostracion'
 .\mvnw.cmd spring-boot:run
 ```
+Usar claves de demostración nuevas y suficientemente fuertes; no subirlas a Git. Los comandos de generación de DB_PASSWORD son para una base nueva: conservar la misma contraseña si se vuelve a abrir la base existente. Mantener la terminal abierta. Esperar Started DemoApplication y puerto 8080. Si Java no se encuentra, configurar JAVA_HOME al JDK 21 instalado. No modificar políticas institucionales ni borrar la base para solucionar errores.
 
-La URI debe configurarse con las credenciales autorizadas de MongoDB Atlas.
-
-Backend disponible en:
-http://localhost:8080
-
-### 3. Ejecutar el frontend
-
+### Terminal 2 — Frontend
 Abrir otra terminal desde la raíz del proyecto:
-
-```bash
+```powershell
 cd Fronted
-npm install
-npm run dev
+npm.cmd ci
+npm.cmd run dev -- --port 5173 --strictPort
 ```
+Abrir http://localhost:5173. Swagger: http://localhost:8080/swagger-ui/index.html. H2: http://localhost:8080/h2-console/ (solo entorno local), JDBC `jdbc:h2:file:./data/veterinaria`, usuario sa y contraseña configurada en terminal 1. No mostrar secretos durante la defensa.
 
-Frontend disponible en:
-http://localhost:5173
+### Cuentas
+DataInitializer crea cuentas iniciales y catálogo cuando la tabla de usuarios está vacía. Revisar los nombres exactos de las cuentas en `Backend/src/main/java/com/example/demo/config/DataInitializer.java` de la rama final; usar las claves ingresadas al iniciar. También se puede registrar un cliente nuevo desde la interfaz. La base local anterior no viaja en el ZIP.
 
-## Seguridad
+### Terminal 3 — Pruebas
+```powershell
+cd Fronted
+npm.cmd run build
+npm.cmd run test:run
+```
+Alternativa: `npm.cmd test` y Q para salir. Backend: desde Backend, con variables configuradas, ` .\mvnw.cmd test` (sin el espacio inicial). Evitar ejecutar pruebas sobre la base de demostración activa sin revisar configuración de test.
 
-Las credenciales de MongoDB se administran mediante variables
-de entorno y no deben publicarse en GitHub.
-
-El acceso administrativo actual es de carácter académico
-y demostrativo, no corresponde a una autenticación de producción.
-
-## Contexto académico
-
-- Institución: Duoc UC
-- Carrera: Ingeniería en Informática
-- Asignatura: Desarrollo Fullstack II
-- Evaluación Parcial 3
-- Año: 2026
-
-## Estado del proyecto
-
-Proyecto académico en desarrollo, con integración funcional
-entre frontend, backend y base de datos no relacional.
+### Si falla
+401: iniciar sesión nuevamente; 403: revisar rol; conexión rechazada: comprobar backend 8080; CORS: usar puerto 5173; error H2 de contraseña: usar la clave original de esa base. Si faltan permisos o Internet en el PC institucional, solicitar apoyo al docente y probar antes de exponer. No se ha verificado el arranque desde un ZIP limpio en ese equipo.
