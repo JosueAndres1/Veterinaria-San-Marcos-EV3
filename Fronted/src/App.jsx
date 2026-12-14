@@ -12,12 +12,13 @@ import Contacto from './pages/Contacto.jsx'
 import Login from './pages/Login.jsx'
 import Registro from './pages/Registro.jsx'
 import Carrito from './pages/Carrito.jsx'
-import './App.css'
-import './styles/Contenido.css'
-import { StoreProvider } from './context/StoreContext.jsx'
 import Admin from './pages/Admin.jsx'
 import Ofertas from './pages/Ofertas.jsx'
 import ResultadoCompra from './pages/ResultadoCompra.jsx'
+import Reportes from './pages/Reportes.jsx'
+import { StoreProvider } from './context/StoreContext.jsx'
+import './App.css'
+import './styles/Contenido.css'
 
 export default function App() {
   return (
@@ -40,6 +41,7 @@ export default function App() {
             <Route path="/registro" element={<Registro />} />
             <Route path="/carrito" element={<Carrito />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/reportes" element={<Reportes />} />
             <Route path="*" element={<h1>Página no encontrada</h1>} />
           </Routes>
         </Container>

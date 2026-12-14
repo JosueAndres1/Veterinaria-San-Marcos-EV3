@@ -1,4 +1,3 @@
-
 import { useState, useRef } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useStore } from '../hooks/useStore.js'
@@ -170,13 +169,25 @@ export default function Admin() {
           <p>Sesión: {localStorage.getItem('email')}</p>
         </div>
 
-        <button
-          type="button"
-          className="v-boton v-boton-secundario"
-          onClick={salir}
-        >
-          Cerrar sesión
-        </button>
+        <div className="d-flex flex-wrap gap-2">
+
+          <button
+            type="button"
+            className="v-boton"
+            onClick={() => navigate('/reportes')}
+          >
+            Ver reportes Oracle
+          </button>
+
+          <button
+            type="button"
+            className="v-boton v-boton-secundario"
+            onClick={salir}
+          >
+            Cerrar sesión
+          </button>
+
+        </div>
       </header>
 
       <form
